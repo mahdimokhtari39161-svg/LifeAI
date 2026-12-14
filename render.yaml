@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: wow-ai-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    rootDir: wow-ai-android/backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: OPENAI_MODEL
+        value: gpt-4.1-mini
+      - key: OPENAI_API_KEY
+        sync: false
