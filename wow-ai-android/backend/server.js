@@ -2,6 +2,7 @@ import express from "express";
 import helmet from "helmet";
 import cors from "cors";
 import multer from "multer";
+import { rateLimit } from "express-rate-limit";
 
 const app = express();
 const upload = multer({
@@ -13,6 +14,7 @@ const upload = multer({
 });
 
 app.use(helmet());
+const analysisLimiter = rateLimit({ windowMs: 900000, limit: 10, standardHeaders: "draft-7", legacyHeaders: false });
 const allowed = (process.env.ALLOWED_ORIGINS || "").split(",").map(x => x.trim()).filter(Boolean);
 app.use(cors({
   origin(origin, callback) {
@@ -30,7 +32,7 @@ const prompts = {
 
 app.get("/health", (_req, res) => res.json({ ok: true, service: "WOW AI" }));
 
-app.post("/api/analyze", upload.single("image"), async (req, res) => {
+app.post("/api/analyze", analysisLimiter, upload.single("image"), async (req, res) => {
   try {
     if (!process.env.OPENAI_API_KEY) return res.status(503).json({ error: "AI service is not configured on the server." });
     if (!req.file) return res.status(400).json({ error: "Please upload a JPG, PNG or WEBP image." });
