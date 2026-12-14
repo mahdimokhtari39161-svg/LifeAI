@@ -9,7 +9,7 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 8 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    cb(null, /^image\/(jpeg|png|webp)$/.test(file.mimetype));
+    cb(null, /^image\\/(jpeg|png|webp)$/.test(file.mimetype));
   }
 });
 
@@ -34,8 +34,16 @@ app.get("/health", (_req, res) => res.json({ ok: true, service: "WOW AI" }));
 
 app.post("/api/analyze", analysisLimiter, upload.single("image"), async (req, res) => {
   try {
-    if (!process.env.OPENAI_API_KEY) return res.status(503).json({ error: "AI service is not configured on the server." });
     if (!req.file) return res.status(400).json({ error: "Please upload a JPG, PNG or WEBP image." });
+
+    const provider = (process.env.AI_PROVIDER || "openai").toLowerCase();
+    const isOpenRouter = provider === "openrouter";
+    const apiKey = isOpenRouter ? process.env.OPENROUTER_API_KEY : process.env.OPENAI_API_KEY;
+    if (!apiKey) {
+      return res.status(503).json({ error: isOpenRouter
+        ? "OpenRouter is selected but its API key is not configured on the server."
+        : "OpenAI is selected but its API key is not configured on the server." });
+    }
 
     const mode = String(req.body.mode || "objects");
     if (!Object.prototype.hasOwnProperty.call(prompts, mode)) {
@@ -46,19 +54,31 @@ app.post("/api/analyze", analysisLimiter, upload.single("image"), async (req, re
     const mime = req.file.mimetype;
     const dataUrl = `data:${mime};base64,${req.file.buffer.toString("base64")}`;
 
-    const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
+    const endpoint = isOpenRouter
+      ? "https://openrouter.ai/api/v1/chat/completions"
+      : "https://api.openai.com/v1/chat/completions";
+    const model = isOpenRouter
+      ? (process.env.OPENROUTER_MODEL || "nvidia/nemotron-3.5-super-vl:free")
+      : (process.env.OPENAI_MODEL || "gpt-4.1-mini");
+    const headers = {
+      "Authorization": `Bearer ${apiKey}`,
+      "Content-Type": "application/json"
+    };
+    if (isOpenRouter) {
+      headers["HTTP-Referer"] = "https://wow-ai-api.onrender.com";
+      headers["X-Title"] = "WOW AI";
+    }
+
+    const upstream = await fetch(endpoint, {
       method: "POST",
-      headers: {
-        "Authorization": `Bearer ${process.env.OPENAI_API_KEY}`,
-        "Content-Type": "application/json"
-      },
+      headers,
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || "gpt-4.1-mini",
+        model,
         max_tokens: 450,
         messages: [{
           role: "user",
           content: [
-            { type: "text", text: `${instruction}\nReply in ${language}. Be concise and friendly. This is for entertainment only.` },
+            { type: "text", text: `${instruction}\\nReply in ${language}. Be concise and friendly. This is for entertainment only.` },
             { type: "image_url", image_url: { url: dataUrl, detail: "low" } }
           ]
         }]
@@ -67,7 +87,8 @@ app.post("/api/analyze", analysisLimiter, upload.single("image"), async (req, re
 
     const payload = await upstream.json();
     if (!upstream.ok) {
-      const message = payload?.error?.message || "AI provider request failed.";
+      const message = payload?.error?.message || `AI provider request failed (${upstream.status}).`;
+      console.error(`${provider} request failed:`, message);
       return res.status(502).json({ error: message });
     }
     const answer = payload?.choices?.[0]?.message?.content?.trim();
