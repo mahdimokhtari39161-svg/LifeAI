@@ -147,6 +147,12 @@ fun WowApp() {
                             Spacer(Modifier.width(8.dp))
                             Text(if (english) "Analyze with AI" else "تحلیل با هوش مصنوعی")
                         }
+                        Text(
+                            if (english) "Privacy note: when you tap Analyze, this photo is sent to the server URL you configured for AI processing."
+                            else "نکته حریم خصوصی: با زدن دکمه تحلیل، عکس برای پردازش هوش مصنوعی به سروری که تنظیم کرده‌ای ارسال می‌شود.",
+                            color = Muted, fontSize = 11.sp, lineHeight = 16.sp,
+                            modifier = Modifier.padding(top = 10.dp, horizontal = 4.dp)
+                        )
                         if (answer.isNotBlank()) Card(Modifier.fillMaxWidth().padding(top = 14.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
                             Text(answer, color = Color.White, modifier = Modifier.padding(18.dp), lineHeight = 25.sp)
                         }
