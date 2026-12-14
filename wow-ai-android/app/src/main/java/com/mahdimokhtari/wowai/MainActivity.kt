@@ -61,7 +61,7 @@ fun WowApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("wow_ai", Context.MODE_PRIVATE) }
     var english by remember { mutableStateOf(prefs.getBoolean("english", false)) }
-    var endpoint by remember { mutableStateOf(prefs.getString("endpoint", "") ?: "") }
+    var endpoint by remember { mutableStateOf(prefs.getString("endpoint", null)?.takeIf { it.isNotBlank() } ?: "https://wow-ai-api.onrender.com") }
     var selected by remember { mutableStateOf<Feature?>(null) }
     var photo by remember { mutableStateOf<Uri?>(null) }
     var answer by remember { mutableStateOf("") }
