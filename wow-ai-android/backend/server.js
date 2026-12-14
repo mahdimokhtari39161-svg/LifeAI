@@ -38,8 +38,11 @@ app.post("/api/analyze", analysisLimiter, upload.single("image"), async (req, re
     if (!req.file) return res.status(400).json({ error: "Please upload a JPG, PNG or WEBP image." });
 
     const mode = String(req.body.mode || "objects");
+    if (!Object.prototype.hasOwnProperty.call(prompts, mode)) {
+      return res.status(400).json({ error: "Unsupported analysis mode." });
+    }
     const language = req.body.language === "en" ? "English" : "Persian";
-    const instruction = prompts[mode] || prompts.objects;
+    const instruction = prompts[mode];
     const mime = req.file.mimetype;
     const dataUrl = `data:${mime};base64,${req.file.buffer.toString("base64")}`;
 
