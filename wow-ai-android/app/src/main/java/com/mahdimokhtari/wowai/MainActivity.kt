@@ -36,6 +36,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
@@ -193,12 +194,16 @@ private fun FeatureCard(feature: Feature, english: Boolean, onClick: () -> Unit)
 
 @Composable
 private fun FunCard(english: Boolean) {
-    Card(Modifier.fillMaxWidth().height(132.dp), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF2C2143))) {
+    var surpriseIndex by remember { mutableIntStateOf(0) }
+    val surprisesFa = listOf("امروز یک عکس از چیزی بگیر که قبلاً به آن توجه نکرده‌ای.", "یک پیام مهربانانه برای یک دوست بفرست.", "۵ دقیقه به یک آهنگ تازه گوش بده.", "یک ایده عجیب برای اختراع بعدی‌ات بنویس.")
+    val surprisesEn = listOf("Photograph something you usually overlook.", "Send a kind message to a friend.", "Listen to a new song for five minutes.", "Write down a wild idea for your next invention.")
+    Card(Modifier.fillMaxWidth().height(132.dp).clickable { surpriseIndex = (surpriseIndex + 1) % surprisesFa.size }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF2C2143))) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Icon(Icons.Default.Casino, null, tint = Color(0xFFFFC66D), modifier = Modifier.size(30.dp))
             Column {
                 Text(if (english) "Daily surprise" else "غافلگیری روزانه", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text(if (english) "A little fun every day" else "هر روز یک اتفاق بامزه", color = Muted, fontSize = 11.sp)
+                Text(if (english) surprisesEn[surpriseIndex] else surprisesFa[surpriseIndex], color = Muted, fontSize = 11.sp, maxLines = 2)
+                Text(if (english) "Tap for another idea ↻" else "برای ایده بعدی لمس کن ↻", color = Cyan, fontSize = 10.sp)
             }
         }
     }
@@ -233,10 +238,20 @@ private suspend fun analyzePhoto(context: Context, baseUrl: String, uri: Uri, mo
             .addFormDataPart("image", "photo.$extension", bytes.toRequestBody(mimeType.toMediaType()))
             .build()
         val request = Request.Builder().url(baseUrl.trimEnd('/') + "/api/analyze").post(body).build()
-        OkHttpClient().newCall(request).execute().use { response ->
+        val client = OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
+            .build()
+        client.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
-            if (!response.isSuccessful) return@withContext "Server error ${response.code}: ${raw.take(240)}"
-            JSONObject(raw).optString("answer").ifBlank { if (english) "No result returned." else "پاسخی دریافت نشد." }
+            val json = runCatching { JSONObject(raw) }.getOrNull()
+            if (!response.isSuccessful) {
+                val detail = json?.optString("error")?.takeIf { it.isNotBlank() } ?: "HTTP ${response.code}"
+                return@withContext if (english) "Server: $detail" else "خطای سرور: $detail"
+            }
+            json?.optString("answer")?.takeIf { it.isNotBlank() }
+                ?: if (english) "No result returned." else "پاسخی دریافت نشد."
         }
     } catch (e: Exception) {
         if (english) "Connection failed: ${e.message ?: "unknown error"}" else "ارتباط برقرار نشد: ${e.message ?: "خطای نامشخص"}"
