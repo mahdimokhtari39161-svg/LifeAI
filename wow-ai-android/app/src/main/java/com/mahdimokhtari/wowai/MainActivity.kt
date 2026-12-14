@@ -235,11 +235,22 @@ private suspend fun analyzePhoto(context: Context, baseUrl: String, uri: Uri, mo
         if (mimeType !in listOf("image/jpeg", "image/png", "image/webp")) {
             return@withContext if (english) "Please choose a JPG, PNG or WEBP image." else "لطفاً عکس با فرمت JPG، PNG یا WEBP انتخاب کن."
         }
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: return@withContext if (english) "Could not read this photo." else "خواندن عکس ممکن نشد."
-        if (bytes.size > 8 * 1024 * 1024) {
-            return@withContext if (english) "This photo is larger than 8 MB. Choose a smaller image." else "حجم عکس بیشتر از ۸ مگابایت است؛ لطفاً عکس کوچک‌تری انتخاب کن."
-        }
+        val maxBytes = 8 * 1024 * 1024
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(16 * 1024)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > maxBytes) {
+                    return@withContext if (english) "This photo is larger than 8 MB. Choose a smaller image." else "حجم عکس بیشتر از ۸ مگابایت است؛ لطفاً عکس کوچک‌تری انتخاب کن."
+                }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        } ?: return@withContext if (english) "Could not read this photo." else "خواندن عکس ممکن نشد."
         val extension = when (mimeType) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("mode", mode)
