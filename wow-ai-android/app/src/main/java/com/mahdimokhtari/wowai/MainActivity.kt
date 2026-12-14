@@ -231,6 +231,9 @@ private suspend fun analyzePhoto(context: Context, baseUrl: String, uri: Uri, mo
         }
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: return@withContext if (english) "Could not read this photo." else "خواندن عکس ممکن نشد."
+        if (bytes.size > 8 * 1024 * 1024) {
+            return@withContext if (english) "This photo is larger than 8 MB. Choose a smaller image." else "حجم عکس بیشتر از ۸ مگابایت است؛ لطفاً عکس کوچک‌تری انتخاب کن."
+        }
         val extension = when (mimeType) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("mode", mode)
