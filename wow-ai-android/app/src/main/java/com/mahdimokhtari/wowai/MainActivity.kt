@@ -220,12 +220,17 @@ private fun QuizCard(english: Boolean) {
 
 private suspend fun analyzePhoto(context: Context, baseUrl: String, uri: Uri, mode: String, english: Boolean): String = withContext(Dispatchers.IO) {
     try {
+        val mimeType = context.contentResolver.getType(uri) ?: "image/jpeg"
+        if (mimeType !in listOf("image/jpeg", "image/png", "image/webp")) {
+            return@withContext if (english) "Please choose a JPG, PNG or WEBP image." else "لطفاً عکس با فرمت JPG، PNG یا WEBP انتخاب کن."
+        }
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: return@withContext if (english) "Could not read this photo." else "خواندن عکس ممکن نشد."
+        val extension = when (mimeType) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("mode", mode)
             .addFormDataPart("language", if (english) "en" else "fa")
-            .addFormDataPart("image", "photo.jpg", bytes.toRequestBody("image/jpeg".toMediaType()))
+            .addFormDataPart("image", "photo.$extension", bytes.toRequestBody(mimeType.toMediaType()))
             .build()
         val request = Request.Builder().url(baseUrl.trimEnd('/') + "/api/analyze").post(body).build()
         OkHttpClient().newCall(request).execute().use { response ->
