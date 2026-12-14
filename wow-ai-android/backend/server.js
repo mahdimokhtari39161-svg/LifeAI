@@ -9,7 +9,7 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 8 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    cb(null, /^image\\/(jpeg|png|webp)$/.test(file.mimetype));
+    cb(null, /^image\/(jpeg|png|webp)$/.test(file.mimetype));
   }
 });
 
@@ -78,7 +78,7 @@ app.post("/api/analyze", analysisLimiter, upload.single("image"), async (req, re
         messages: [{
           role: "user",
           content: [
-            { type: "text", text: `${instruction}\\nReply in ${language}. Be concise and friendly. This is for entertainment only.` },
+            { type: "text", text: `${instruction}\nReply in ${language}. Be concise and friendly. This is for entertainment only.` },
             { type: "image_url", image_url: { url: dataUrl, detail: "low" } }
           ]
         }]
