@@ -74,8 +74,16 @@ app.post("/api/analyze", analysisLimiter, upload.single("image"), async (req, re
     if (!answer) return res.status(502).json({ error: "The AI provider returned an empty response." });
     return res.json({ answer });
   } catch (error) {
-    return res.status(500).json({ error: "Analysis failed. Please try again.", detail: error.message });
+    console.error("Analysis request failed:", error.message);
+    return res.status(500).json({ error: "Analysis failed. Please try again." });
   }
+});
+
+app.use((error, _req, res, _next) => {
+  if (error?.code === "LIMIT_FILE_SIZE") return res.status(413).json({ error: "Image is too large. Maximum size is 8 MB." });
+  if (error instanceof multer.MulterError) return res.status(400).json({ error: "Invalid image upload." });
+  console.error("Request error:", error?.message || error);
+  return res.status(400).json({ error: "Request could not be processed." });
 });
 
 const port = Number(process.env.PORT || 8787);
