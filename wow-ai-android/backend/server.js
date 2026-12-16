@@ -37,12 +37,14 @@ app.post("/api/analyze", analysisLimiter, upload.single("image"), async (req, re
     if (!req.file) return res.status(400).json({ error: "Please upload a JPG, PNG or WEBP image." });
 
     const provider = (process.env.AI_PROVIDER || "openai").toLowerCase();
+    const isGroq = provider === "groq";
     const isOpenRouter = provider === "openrouter";
-    const apiKey = isOpenRouter ? process.env.OPENROUTER_API_KEY : process.env.OPENAI_API_KEY;
+    const apiKey = isGroq ? process.env.GROQ_API_KEY
+      : isOpenRouter ? process.env.OPENROUTER_API_KEY
+      : process.env.OPENAI_API_KEY;
     if (!apiKey) {
-      return res.status(503).json({ error: isOpenRouter
-        ? "OpenRouter is selected but its API key is not configured on the server."
-        : "OpenAI is selected but its API key is not configured on the server." });
+      const providerName = isGroq ? "Groq" : isOpenRouter ? "OpenRouter" : "OpenAI";
+      return res.status(503).json({ error: providerName + " is selected but its API key is not configured on the server." });
     }
 
     const mode = String(req.body.mode || "objects");
@@ -54,12 +56,16 @@ app.post("/api/analyze", analysisLimiter, upload.single("image"), async (req, re
     const mime = req.file.mimetype;
     const dataUrl = `data:${mime};base64,${req.file.buffer.toString("base64")}`;
 
-    const endpoint = isOpenRouter
-      ? "https://openrouter.ai/api/v1/chat/completions"
-      : "https://api.openai.com/v1/chat/completions";
-    const model = isOpenRouter
-      ? (process.env.OPENROUTER_MODEL || "nvidia/nemotron-3.5-super-vl:free")
-      : (process.env.OPENAI_MODEL || "gpt-4.1-mini");
+    const endpoint = isGroq
+      ? "https://api.groq.com/openai/v1/chat/completions"
+      : isOpenRouter
+        ? "https://openrouter.ai/api/v1/chat/completions"
+        : "https://api.openai.com/v1/chat/completions";
+    const model = isGroq
+      ? (process.env.GROQ_MODEL || "qwen/qwen3.8-27b")
+      : isOpenRouter
+        ? (process.env.OPENROUTER_MODEL || "nvidia/nemotron-3.5-super-vl:free")
+        : (process.env.OPENAI_MODEL || "gpt-4.1-mini");
     const headers = {
       "Authorization": `Bearer ${apiKey}`,
       "Content-Type": "application/json"
