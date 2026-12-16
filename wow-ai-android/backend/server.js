@@ -5,10 +5,11 @@ import multer from "multer";
 import { rateLimit } from "express-rate-limit";
 
 const app = express();
+app.set("trust proxy", 1);
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 8 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => cb(null, /^image\\/(jpeg|png|webp)$/.test(file.mimetype))
+  fileFilter: (_req, file, cb) => cb(null, /^image\/(jpeg|png|webp)$/.test(file.mimetype))
 });
 
 app.use(helmet());
